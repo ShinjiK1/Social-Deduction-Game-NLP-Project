@@ -40,6 +40,9 @@ If you refresh a page, you go back to the same seat.
 2. Copy `server/.env.example` to `server/.env`, then set `SUPABASE_URL` and `SUPABASE_SECRET_KEY`
    (Project Settings → API keys → secret key). Only the server uses this key.
 
+When the schema changes, run `schema.sql` again (then `dev_schema.sql` if you use the dev tables) to
+upgrade an existing database. Both files are safe to re-run and keep existing data.
+
 If Supabase isn't configured or an insert fails, finished games are appended to
 `server/data/games.jsonl`, so no data is lost.
 
@@ -57,14 +60,29 @@ Nicknames are never stored. Each finished game is written to three tables:
 
 | Table | Contents |
 |---|---|
-| `games` | `session_id` (one per room, shared by all of that room's games), word, category, settings, `larper_seat`, `vote_outcome` (`caught` / `tie` / `missed` / `no_votes`), the larper's guess |
-| `game_players` | one row per seat: `is_larper`, `turn_position`, `vote_for_seat`, `score_delta`, `anon_id` |
+| `games` | `session_id` (one per room, shared by all of that room's games), word, category, settings, `larper_seat`, `vote_outcome` (`caught` / `tie` / `missed` / `no_votes`), the larper's guess, `num_ai_players`, `has_ai_players` |
+| `game_players` | one row per seat: `is_larper`, `turn_position`, `vote_for_seat`, `score_delta`, `anon_id`, `is_ai`, `agent_model`, `agent_config` |
 | `hints` | `round`, `turn_index`, `seat`, `text`, `timed_out`, `ms_to_submit` (null if timed out). On a timeout, `text` is whatever was in the box, or `''` if it was empty (null before `rules_version` 2) |
 
 `anon_id` stays the same for one player across all games in a room session. Use it to keep the
 same people out of both the train and test sets. The `game_transcripts` view gives one row per
 game with its hints in play order. If a rule change makes new games incomparable with older ones,
 bump `RULES_VERSION` in `server/src/rooms.js`.
+
+### AI players
+
+A seat played by an AI agent has `is_ai = true`, the model that played it in `agent_model` (e.g.
+`qwen3:8b`) and a free-form JSON description of the agent in `agent_config` (persona, prompt version,
+sampling settings, run id, ...). Both are null for humans. Each game stores how many AI seats it had
+(`num_ai_players`) and whether it had any (`has_ai_players`), so:
+
+- human-only games: `where not has_ai_players`
+- AI-only games: `where num_ai_players = num_players`
+- mixed games: `where has_ai_players and num_ai_players < num_players`
+
+The transcripts views include both columns, and every hint in them says whether an AI wrote it.
+Only server-side code can seat an AI player (`room.addPlayer(name, socketId, { agent: { model, config } })`);
+everyone who joins from the browser is logged as human.
 
 ## Layout
 

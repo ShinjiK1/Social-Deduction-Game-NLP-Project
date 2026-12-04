@@ -35,6 +35,14 @@ const ACTIVE_PHASES = new Set(['hints', 'voting', 'guess']);
 /** An error whose message is safe to show to the player. */
 export class GameError extends Error {}
 
+/** Checks an AI player's description: { model: 'qwen3:8b', config: { persona, prompt_version, ... } }. */
+function cleanAgent(agent) {
+  if (!agent) return null;
+  const model = typeof agent.model === 'string' ? agent.model.trim() : '';
+  if (!model) throw new Error('An AI player needs a model name.');
+  return { model, config: agent.config ?? null };
+}
+
 function shuffle(items) {
   const a = [...items];
   for (let i = a.length - 1; i > 0; i--) {
@@ -68,7 +76,11 @@ export class Room {
 
   // ---------------------------------------------------------------- membership
 
-  addPlayer(rawName, socketId) {
+  /**
+   * Seats a new player. `agent` marks an AI player and is logged with the game data. Only
+   * server-side code (such as the simulator) passes it; players joining through a socket are human.
+   */
+  addPlayer(rawName, socketId, { agent = null } = {}) {
     if (this.isActive()) {
       throw new GameError('A game is in progress in this room. Try again when it ends.');
     }
@@ -82,6 +94,7 @@ export class Room {
       id: randomUUID(), // public, shown to other clients
       token: randomUUID(), // secret, lets this client rejoin after a refresh
       anonId: randomUUID(), // logged with game data instead of the name
+      agent: cleanAgent(agent), // null for a human
       name,
       socketId,
       connected: true,
@@ -221,6 +234,7 @@ export class Room {
     this.game = {
       participants, // seat number = index here (join order)
       anonIds: participants.map((id) => this.players.get(id).anonId),
+      agents: participants.map((id) => this.players.get(id).agent),
       turnOrder: shuffle(participants),
       larperId: participants[randomInt(participants.length)],
       word,
@@ -402,6 +416,9 @@ export class Room {
       players: g.participants.map((id, i) => ({
         seat: i,
         anon_id: g.anonIds[i],
+        is_ai: g.agents[i] !== null,
+        agent_model: g.agents[i]?.model ?? null,
+        agent_config: g.agents[i]?.config ?? null,
         is_larper: id === g.larperId,
         turn_position: g.turnOrder.indexOf(id),
         vote_for_seat: g.votes[id] ? seat(g.votes[id]) : null,
