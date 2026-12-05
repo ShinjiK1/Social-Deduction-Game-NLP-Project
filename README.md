@@ -116,8 +116,8 @@ before starting a big run. Ctrl+C stops after the games in progress finish.
 
 ### Reading the results
 
-`sim:show` prints a run's games as transcripts: who played (model, play style, temperature, and who
-was the larper), every hint by round, the votes, and the larper's guess.
+`sim:show` prints a run's games as transcripts: who played (model, play style, typing style,
+temperature, and who was the larper), every hint by round, the votes, and the larper's guess.
 
 ```bash
 npm run sim:show                                  # list the runs, with their outcomes
@@ -133,10 +133,14 @@ Add `| more` at the end to page through a long run, or `> games.txt` to save it.
 
 How the games are played:
 
-- Each seat gets a model (from `--models`), a play style and a temperature at random, before roles
-  are dealt. All three are saved in `agent_model` and `agent_config`, with the run id and
-  `prompt_version`. Bump `PROMPT_VERSION` in `server/src/sim/agent.js` whenever the prompts or play
-  styles change.
+- Each seat gets a model (from `--models`), a play style, a typing style (casual or neat) and a
+  temperature at random, before roles are dealt. All four are saved in `agent_model` and
+  `agent_config`, with the run id and `prompt_version`. Bump `PROMPT_VERSION` in
+  `server/src/sim/agent.js` whenever the prompts, play styles or example games change.
+- Each seat is also shown 3 example games, picked at random from `server/src/sim/examples.js` and
+  never from the category being played, so its hints look like people's. The words in those games
+  must not be in the word list (the simulator checks this when it starts), and they shouldn't come
+  from the human games, which are the test set for the classifier.
 - Agents see only what a human in their seat would see (`Room.viewFor`), and reply in JSON with a
   short private thought and their move.
 - An illegal move (too long, contains the word, not valid JSON, a vote for someone who can't be voted
@@ -156,8 +160,8 @@ server/src/text.js    hint and guess cleanup and word matching
 server/src/words.js   word list (15 categories, ~640 words) with alternate names blocked in hints
 server/src/db.js      Supabase logging with a local file fallback
 server/src/sim/       the simulator: cli.js (options, runs, summary), game.js (one game),
-                      agent.js (prompts and personas), llm.js (model client and the mock model),
-                      show.js (prints a run's games as transcripts)
+                      agent.js (prompts and personas), examples.js (example games shown to agents),
+                      llm.js (model client and the mock model), show.js (prints a run's games)
 client/src/           React app (Home → Lobby → Game → Results)
 supabase/schema.sql   tables, the log_game RPC, and the transcripts view
 supabase/dev_schema.sql  dev_* copies of the tables, the log_dev_game RPC, and its transcripts view

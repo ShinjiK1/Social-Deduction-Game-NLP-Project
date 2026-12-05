@@ -187,13 +187,15 @@ function printGame(g) {
   const label = (seat) => `${bySeat.get(seat).name}${bySeat.get(seat).role === 'larper' ? ' (larper)' : ''}`;
   const nameWidth = Math.max(...g.seats.map((s) => label(s.seat).length));
   const widest = (key) => Math.max(...g.seats.map((s) => String(s[key] ?? '').length));
+  const style = (s) => [s.persona, s.typing].filter(Boolean).join(', ');
+  const styleWidth = Math.max(...g.seats.map((s) => style(s).length));
 
   const rounds = r ? `, ${r.num_rounds} round${r.num_rounds === 1 ? '' : 's'}` : '';
   const end = g.ok ? bold(g.vote_outcome.replace('_', ' ')) : red(`FAILED, ${g.error}`);
   console.log(`${bold(`== Game ${g.game}: "${g.word}" (${g.category}), ${g.seats.length} players${rounds}:`)} ${end}`);
   for (const s of g.seats) {
     const temperature = typeof s.temperature === 'number' ? `temp ${s.temperature.toFixed(2)}` : '';
-    console.log(dim(`  ${label(s.seat).padEnd(nameWidth)}  ${s.model.padEnd(widest('model'))}  ${(s.persona ?? '').padEnd(widest('persona'))}  ${temperature}`));
+    console.log(dim(`  ${label(s.seat).padEnd(nameWidth)}  ${s.model.padEnd(widest('model'))}  ${style(s).padEnd(styleWidth)}  ${temperature}`));
   }
 
   // Every model call for one move: the rejected tries, then the accepted one.
@@ -279,6 +281,7 @@ async function showRun(dir) {
         name: `Player ${p.seat + 1}`,
         model: p.agent_model ?? 'human',
         persona: p.agent_config?.persona,
+        typing: p.agent_config?.typing,
         temperature: p.agent_config?.temperature,
         role: p.is_larper ? 'larper' : 'innocent',
       })),

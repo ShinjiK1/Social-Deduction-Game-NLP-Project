@@ -3,10 +3,11 @@
 
 import { randomInt } from 'node:crypto';
 import { Room } from '../rooms.js';
-import { act, AgentError, PERSONAS, PROMPT_VERSION } from './agent.js';
+import { act, AgentError, PERSONAS, pickExamples, PROMPT_VERSION, TYPING } from './agent.js';
 import { LlmError } from './llm.js';
 
 const PERSONA_NAMES = Object.keys(PERSONAS);
+const TYPING_NAMES = Object.keys(TYPING);
 const pick = (items) => items[randomInt(items.length)];
 const between = ([min, max]) => min + randomInt(max - min + 1);
 
@@ -33,12 +34,14 @@ export async function playGame({ chat, runId, models, players, rounds, temperatu
       name: `Player ${i + 1}`,
       model: pick(models),
       persona: pick(PERSONA_NAMES),
+      typing: pick(TYPING_NAMES),
       temperature: Math.round((temperature[0] + Math.random() * (temperature[1] - temperature[0])) * 100) / 100,
     };
     const config = {
       run_id: runId,
       prompt_version: PROMPT_VERSION,
       persona: seat.persona,
+      typing: seat.typing,
       temperature: seat.temperature,
       ...(reasoningEffort && { reasoning_effort: reasoningEffort }),
     };
@@ -50,6 +53,8 @@ export async function playGame({ chat, runId, models, players, rounds, temperatu
   room.startGame(host);
 
   const g = room.game;
+  // Each seat sees a few example games from other categories (kept in the trace, by word).
+  for (const s of seats) s.examples = pickExamples(g.category);
   const calls = [];
   const trace = (extra) => ({
     run_id: runId,
