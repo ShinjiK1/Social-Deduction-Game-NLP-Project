@@ -14,7 +14,8 @@ import { EXAMPLE_GAMES } from './examples.js';
 // 3: told how people play (mostly one word; associations, details, opinions, references) instead of
 //    "a few words"; new play styles, three of which allow short phrases; a typing style per seat;
 //    each seat is shown example games (examples.js).
-export const PROMPT_VERSION = 3;
+// 4: a hint copied from one of the seat's example games is sent back.
+export const PROMPT_VERSION = 4;
 
 const EXAMPLES_PER_SEAT = 3;
 
@@ -97,6 +98,11 @@ export function pickExamples(category) {
   return picked;
 }
 
+/** Every hint in the example games this seat was shown. */
+function exampleHints(seat) {
+  return (seat.examples ?? []).flatMap((word) => EXAMPLE_GAMES.find((g) => g.word === word).rounds.flat());
+}
+
 /** The example games, written out for the system prompt. */
 function describeExamples(words) {
   const games = words.map((word) => EXAMPLE_GAMES.find((g) => g.word === word));
@@ -173,6 +179,11 @@ export async function act({ chat, seat, view, kind, submit, maxRetries, log }) {
       const { thought, value } = parseMove(reply, kind);
       if (kind === 'hint' && view.game.hints.some((h) => sameWord(h.text, value))) {
         throw new MoveError(`"${value}" has already been given as a hint. Give a new one.`);
+      }
+      // Larpers in particular reuse the example larpers' hints, which would teach a classifier
+      // words that only mean "larper" in simulated games.
+      if (kind === 'hint' && exampleHints(seat).some((h) => sameWord(h, value))) {
+        throw new MoveError(`"${value}" is a hint from one of the example games. Give your own.`);
       }
       submit(kind === 'vote' ? resolveVote(value, targets) : value);
       call.thought = thought;

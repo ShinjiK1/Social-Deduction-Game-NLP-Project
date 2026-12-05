@@ -144,8 +144,9 @@ How the games are played:
 - Agents see only what a human in their seat would see (`Room.viewFor`), and reply in JSON with a
   short private thought and their move.
 - An illegal move (too long, contains the word, not valid JSON, a vote for someone who can't be voted
-  for) is explained to the agent, which tries again up to `--max-retries` times. If it still fails,
-  the game is dropped, so only complete games are saved.
+  for, a hint that repeats an earlier one or copies one from the agent's example games) is explained
+  to the agent, which tries again up to `--max-retries` times. If it still fails, the game is
+  dropped, so only complete games are saved.
 - Turn timers are off, so for AI games `timed_out` is always false and `ms_to_submit` is how long the
   model took. Don't use either as a feature for AI games.
 - `--save` saves to the real tables and `--save --dev` to the dev tables. Either refuses to start
