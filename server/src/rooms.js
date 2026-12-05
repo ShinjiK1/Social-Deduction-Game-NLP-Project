@@ -10,7 +10,7 @@ export const DEV_MODE = process.argv.includes('--dev');
 export const RULES_VERSION = 2; // 2: a timed-out hint submits whatever was typed
 
 export const MIN_PLAYERS = 3;
-export const MAX_PLAYERS = 12;
+export const MAX_PLAYERS = 5; // the game plays very differently with more, so the data stays comparable
 export const MAX_HINT_LENGTH = 25;
 export const MAX_NAME_LENGTH = 16;
 const MAX_GUESS_LENGTH = 40;

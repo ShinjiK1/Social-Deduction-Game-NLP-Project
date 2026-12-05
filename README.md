@@ -16,7 +16,7 @@ Play it at **https://catchthelarper.com**.
 
 ## Rules and scoring (details)
 
-- 3–12 players (3-6 recommended). The turn order is shuffled once per game and kept for every round. The number of rounds can be set from 1 to 5.
+- 3–5 players (the game plays very differently with more, so the cap keeps the data comparable). The turn order is shuffled once per game and kept for every round. The number of rounds can be set from 1 to 5.
 - The host picks which word categories are in play (all of them by default, at least one).
 - An innocent's hint can't contain the secret word. The larper's hints are never rejected, because a rejection would tell them they had hit the word (although the innocents would then know who the larper is from this anyways).
 - Voting: you can't vote for yourself, and votes can't be changed once locked in.
