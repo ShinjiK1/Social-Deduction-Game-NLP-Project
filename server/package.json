@@ -6,7 +6,8 @@
     "dev": "node --watch --env-file-if-exists=.env src/index.js --dev",
     "start": "node --env-file-if-exists=.env src/index.js",
     "sim": "node --env-file-if-exists=.env src/sim/cli.js",
-    "sim:show": "node src/sim/show.js"
+    "sim:show": "node src/sim/show.js",
+    "sim:upload": "node --env-file-if-exists=.env src/sim/upload.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",

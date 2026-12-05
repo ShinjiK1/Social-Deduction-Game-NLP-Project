@@ -152,6 +152,22 @@ How the games are played:
 - `--save` saves to the real tables and `--save --dev` to the dev tables. Either refuses to start
   until the database has the AI player columns.
 
+### Uploading runs to Supabase
+
+Runs stay on your computer unless they were started with `--save`. `sim:upload` sends a finished
+run's games to Supabase later, so you can check a run first, or add runs played on another computer
+(send the run's folder; whoever uploads needs the Supabase key in `server/.env`).
+
+```bash
+npm run sim:upload -- <run id> --dry-run          # how many games would be uploaded, and which are already there
+npm run sim:upload -- <run id> <run id>           # upload to the real tables
+npm run sim:upload -- path/to/run-folder --dev    # a folder from elsewhere, to the dev tables
+```
+
+Games already in Supabase are skipped, so uploading a run twice, or retrying after a failure, is
+safe. Only simulator games are accepted. Runs played with an older `PROMPT_VERSION` (such as old
+pilots) are refused unless you add `--any-version`.
+
 ## Layout
 
 ```
@@ -162,7 +178,8 @@ server/src/words.js   word list (15 categories, ~640 words) with alternate names
 server/src/db.js      Supabase logging with a local file fallback
 server/src/sim/       the simulator: cli.js (options, runs, summary), game.js (one game),
                       agent.js (prompts and personas), examples.js (example games shown to agents),
-                      llm.js (model client and the mock model), show.js (prints a run's games)
+                      llm.js (model client and the mock model), show.js (prints a run's games),
+                      upload.js (sends finished runs to Supabase)
 client/src/           React app (Home → Lobby → Game → Results)
 supabase/schema.sql   tables, the log_game RPC, and the transcripts view
 supabase/dev_schema.sql  dev_* copies of the tables, the log_dev_game RPC, and its transcripts view

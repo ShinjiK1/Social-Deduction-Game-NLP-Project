@@ -30,6 +30,29 @@ export async function checkAiColumns({ dev = false } = {}) {
     `${dev ? ' and supabase/dev_schema.sql' : ''} in the Supabase SQL editor.`;
 }
 
+/** Identifies a game across the local files and Supabase: its room session and start time. */
+export const gameKey = (game) => `${game.session_id} ${Date.parse(game.started_at)}`;
+
+/** The gameKeys of those of `records` that are already in Supabase. */
+export async function findSavedGames(records, { dev = false } = {}) {
+  const table = dev ? 'dev_games' : 'games';
+  const sessionIds = [...new Set(records.map((r) => r.session_id))];
+  const saved = new Set();
+  for (let i = 0; i < sessionIds.length; i += 100) {
+    const { data, error } = await supabase.from(table).select('session_id, started_at').in('session_id', sessionIds.slice(i, i + 100));
+    if (error) throw new Error(`Couldn't read ${table}: ${error.message}`);
+    for (const row of data) saved.add(gameKey(row));
+  }
+  return saved;
+}
+
+/** Saves a finished game to Supabase like logGame, but throws if that fails instead of writing a fallback file. */
+export async function saveGameOrThrow(record, { dev = false } = {}) {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { error } = await supabase.rpc(dev ? 'log_dev_game' : 'log_game', { payload: record });
+  if (error) throw new Error(error.message);
+}
+
 /**
  * Saves a finished game. Writes to Supabase via the log_game RPC (one transaction),
  * falling back to a local JSONL file so no game is lost if Supabase is down or unset.
