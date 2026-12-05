@@ -18,6 +18,19 @@ if (!supabase) {
 }
 
 /**
+ * Checks that Supabase is set up and has the AI player columns, which re-running the schema files adds.
+ * Saving AI games before that would store their players as humans, because the old log_game ignores the flags.
+ */
+export async function checkAiColumns({ dev = false } = {}) {
+  if (!supabase) return 'Supabase is not configured: set SUPABASE_URL and SUPABASE_SECRET_KEY in server/.env.';
+  const table = dev ? 'dev_game_players' : 'game_players';
+  const { error } = await supabase.from(table).select('is_ai, agent_model, agent_config').limit(1);
+  if (!error) return null;
+  return `${table} is missing the AI player columns (${error.message}). Re-run supabase/schema.sql` +
+    `${dev ? ' and supabase/dev_schema.sql' : ''} in the Supabase SQL editor.`;
+}
+
+/**
  * Saves a finished game. Writes to Supabase via the log_game RPC (one transaction),
  * falling back to a local JSONL file so no game is lost if Supabase is down or unset.
  * Dev games go to the dev_* tables through log_dev_game, and to their own fallback file.

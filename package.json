@@ -11,7 +11,9 @@
   "scripts": {
     "dev": "concurrently -n server,client -c blue,magenta \"npm run dev -w server\" \"npm run dev -w client\"",
     "build": "npm run build -w client",
-    "start": "npm start -w server"
+    "start": "npm start -w server",
+    "sim": "npm run sim -w server --",
+    "sim:show": "npm run sim:show -w server --"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"

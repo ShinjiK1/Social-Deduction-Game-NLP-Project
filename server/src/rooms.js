@@ -53,11 +53,17 @@ function shuffle(items) {
 }
 
 export class Room {
-  constructor(code, { emitTo, onEmpty }) {
+  /**
+   * `timers: false` turns off turn timers, so phases only advance when players act (the simulator
+   * drives every move). `saveGame` replaces where finished games are saved.
+   */
+  constructor(code, { emitTo, onEmpty, timers = true, saveGame = logGame }) {
     this.code = code;
     this.sessionId = randomUUID(); // logged to group games played in this room; the code itself is reused
     this.emitTo = emitTo; // (socketId, event, data) => void
     this.onEmpty = onEmpty; // called once when the room should be deleted
+    this.timers = timers;
+    this.saveGame = saveGame; // async (record, { dev }) => void, called once per finished game
     this.players = new Map(); // id -> player, in join order
     this.hostId = null;
     this.settings = { ...DEFAULT_SETTINGS, categories: CATEGORIES.map((c) => c.name) };
@@ -392,7 +398,7 @@ export class Room {
     this.phase = 'results';
     for (const p of this.players.values()) if (!p.connected) this.scheduleRemoval(p);
     this.broadcast();
-    logGame(this.buildRecord(), { dev: g.settings.devData === true }).catch((err) => console.error('Failed to log game:', err));
+    this.saveGame(this.buildRecord(), { dev: g.settings.devData === true }).catch((err) => console.error('Failed to log game:', err));
   }
 
   /** The anonymized record saved for the dataset. Players are identified by seat, never by name. */
@@ -439,6 +445,7 @@ export class Room {
 
   setTimer(seconds, onExpire) {
     this.clearTimer();
+    if (!this.timers) return;
     this.deadline = Date.now() + seconds * 1000;
     this.timer = setTimeout(() => {
       this.timer = null;

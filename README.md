@@ -84,6 +84,69 @@ The transcripts views include both columns, and every hint in them says whether 
 Only server-side code can seat an AI player (`room.addPlayer(name, socketId, { agent: { model, config } })`);
 everyone who joins from the browser is logged as human.
 
+## Simulated games
+
+AI agents can play each other to generate training data. The simulator plays through the same `Room`
+code as the site (no browser or sockets), so the rules, word picks and saved records are identical,
+with every seat flagged as AI.
+
+### Setup
+
+1. Install [Ollama](https://ollama.com) and download a model: `ollama pull qwen3:8b`. Any server with
+   an OpenAI-compatible chat API also works (llama.cpp, LM Studio, vLLM or a hosted API): pass
+   `--base-url`, and set `SIM_API_KEY` if it needs a key.
+2. To let Ollama answer several requests at once, set the `OLLAMA_NUM_PARALLEL` environment variable
+   (e.g. `4`) and restart Ollama. To mix models in one run, also set `OLLAMA_MAX_LOADED_MODELS` so they
+   all stay loaded (they have to fit in GPU memory together).
+
+### Running
+
+```bash
+npm run sim -- --games 20                            # a pilot, saved only to server/data/sim/<run id>/
+npm run sim -- --games 20 --reasoning-effort none    # qwen3 without its thinking step: much faster
+npm run sim -- --games 20 --models mock              # random moves, no model needed: tests the pipeline
+npm run sim -- --games 5000 --models qwen3:8b,gemma3:12b --save   # also save to Supabase
+npm run sim -- --help                                # every option
+```
+
+Each run writes `games.jsonl` (the game records), `trace.jsonl` (every model call: the agent's
+reasoning, its move, and why any move was rejected), `run.json` (the settings) and `summary.json`
+(outcomes and speed) to `server/data/sim/<run id>/`. Read some games with their thoughts (below)
+before starting a big run. Ctrl+C stops after the games in progress finish.
+
+### Reading the results
+
+`sim:show` prints a run's games as transcripts: who played (model, play style, temperature, and who
+was the larper), every hint by round, the votes, and the larper's guess.
+
+```bash
+npm run sim:show                                  # list the runs, with their outcomes
+npm run sim:show -- latest                        # the newest run's first 20 games
+npm run sim:show -- <run id> --thoughts           # also each agent's private thought and rejected moves
+npm run sim:show -- latest --outcome missed       # only games where the larper got away
+npm run sim:show -- latest --failed               # the dropped games, and why each move was rejected
+npm run sim:show -- latest --game 40-60 --limit 0
+npm run sim:show -- --help                        # every option
+```
+
+Add `| more` at the end to page through a long run, or `> games.txt` to save it.
+
+How the games are played:
+
+- Each seat gets a model (from `--models`), a play style and a temperature at random, before roles
+  are dealt. All three are saved in `agent_model` and `agent_config`, with the run id and
+  `prompt_version`. Bump `PROMPT_VERSION` in `server/src/sim/agent.js` whenever the prompts or play
+  styles change.
+- Agents see only what a human in their seat would see (`Room.viewFor`), and reply in JSON with a
+  short private thought and their move.
+- An illegal move (too long, contains the word, not valid JSON, a vote for someone who can't be voted
+  for) is explained to the agent, which tries again up to `--max-retries` times. If it still fails,
+  the game is dropped, so only complete games are saved.
+- Turn timers are off, so for AI games `timed_out` is always false and `ms_to_submit` is how long the
+  model took. Don't use either as a feature for AI games.
+- `--save` saves to the real tables and `--save --dev` to the dev tables. Either refuses to start
+  until the database has the AI player columns.
+
 ## Layout
 
 ```
@@ -92,6 +155,9 @@ server/src/rooms.js   room and game state machine, per-player views, building th
 server/src/text.js    hint and guess cleanup and word matching
 server/src/words.js   word list (15 categories, ~640 words) with alternate names blocked in hints
 server/src/db.js      Supabase logging with a local file fallback
+server/src/sim/       the simulator: cli.js (options, runs, summary), game.js (one game),
+                      agent.js (prompts and personas), llm.js (model client and the mock model),
+                      show.js (prints a run's games as transcripts)
 client/src/           React app (Home → Lobby → Game → Results)
 supabase/schema.sql   tables, the log_game RPC, and the transcripts view
 supabase/dev_schema.sql  dev_* copies of the tables, the log_dev_game RPC, and its transcripts view
